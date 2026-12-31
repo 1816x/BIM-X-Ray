@@ -33,7 +33,7 @@ const prof=put(`IFCRECTANGLEPROFILEDEF(.AREA.,$,${put('IFCAXIS2PLACEMENT2D('+put
 const solid=put(`IFCEXTRUDEDAREASOLID(${prof},${origin},${put('IFCDIRECTION((0.,0.,1.))')},${h}.)`)
 const shape=put("IFCPRODUCTDEFINITIONSHAPE($,$,("+put(`IFCSHAPEREPRESENTATION(${context},'Body','SweptSolid',(${solid}))`)+'))')
 const loc=put('IFCLOCALPLACEMENT($,'+axis(x,y,z+d)+')')
-const element=put(`IFC${cls}(${guid(id)},${owner},'${name}',$,$,${loc},${shape},'${id}'${['WINDOW','DOOR'].includes(cls)?',$,$':''})`)
+const element=put(`IFC${cls}(${guid(id)},${owner},'${name}',$,${id===3010?(b?"'Fire door'":"'Internal door'"):'$'},${loc},${shape},'${id}'${['WINDOW','DOOR'].includes(cls)?',$,$':''})`)
 groups[group].push(element)
 const material=put(`IFCMATERIAL('${mat}'${old?'':',$,$'})`)
 put(`IFCRELASSOCIATESMATERIAL(${root()},(${element}),${material})`)
