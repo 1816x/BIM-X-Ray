@@ -21,3 +21,15 @@ test('ambiguous fallback abstains and submillimetre noise is ignored',()=>{
  assert.equal(compare([a,{...a,guid:'third'}],[b]).length,3)
  assert.equal(compare([a],[{...a,xyz:b.xyz}])[0].status,'Unchanged')
 })
+import {html,report} from '../src/report.ts'
+test('stable dated exports with escaped model text',async()=>{
+ const make=()=>report({...A,name:'<script>bad</script>'},B,compare(A.items,B.items))
+ const data=make()
+ assert.equal(data.date,'2024-01-02T00:00:00')
+ assert.equal(data.changes.length,11)
+ assert.deepEqual(data.totals,{Added:3,Removed:2,Modified:5,Unchanged:215})
+ assert.equal(html(data),html(make()))
+ assert.equal(JSON.stringify(data),JSON.stringify(make()))
+ assert.ok(!html(data).includes('<script>'))
+ assert.match(data.versionA.sha256,/^[0-9a-f]{64}$/)
+})

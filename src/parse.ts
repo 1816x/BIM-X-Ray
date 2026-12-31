@@ -41,7 +41,7 @@ export async function parse(api:IfcAPI,bytes:Uint8Array,name:string,progress=(n:
  const pose=placement(api,mid,e.ObjectPlacement?.value,length?.scale)?.toArray()??null;if(!pose)warnings.add("Unresolved placement: #"+id);items.push({pose,...describe(id),id,guid,name:String(e.Name?.value||cls),cls,xyz:new Float64Array(positions),indices:new Uint32Array(faces)})
  }
  if(!items.some(i=>i.indices.length))throw Error('No renderable IfcElement geometry. Spaces, annotations and grids are outside scope. '+[...warnings].slice(0,3).join(', '))
- return {length,name,hash,schema,items,warnings:[...warnings],ms:performance.now()-start}
+ const date=new TextDecoder().decode(bytes.subarray(0,65536)).match(/FILE_NAME\s*\(\s*'(?:''|[^'])*'\s*,\s*'([^']+)'/i)?.[1]??'Unknown';return {date,length,name,hash,schema,items,warnings:[...warnings],ms:performance.now()-start}
  }finally{api.CloseModel(mid)}
 }
 function BufferHex(buffer:ArrayBuffer){return Array.from(new Uint8Array(buffer),x=>x.toString(16).padStart(2,'0')).join('')}
