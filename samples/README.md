@@ -1,0 +1,1 @@
+All three Atlas IFC files in public/ and generate.mjs are original works created for BIM X-Ray and dedicated to the public domain under [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). No third-party model inputs. Run node samples/generate.mjs to reproduce the files. Legacy repeats A with IFC2X3 syntax. These are parser fixtures, not certified building designs.
