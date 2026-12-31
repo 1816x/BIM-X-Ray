@@ -55,3 +55,26 @@ test("stable dated exports with escaped model text", async () => {
   assert.ok(!html(data).includes("<script>"));
   assert.match(data.versionA.sha256, /^[0-9a-f]{64}$/);
 });
+test("unchanged legacy control and reversed revision preserve identity", async () => {
+  const legacy = await fixture("Legacy");
+  assert.equal(
+    compare(legacy.items, A.items).filter((r) => r.status !== "Unchanged")
+      .length,
+    0,
+  );
+  const reverse = compare(B.items, A.items);
+  assert.equal(reverse.filter((r) => r.status === "Removed").length, 3);
+  assert.equal(reverse.filter((r) => r.status === "Added").length, 2);
+  const rating = reverse
+    .find((r) => r.item.guid.endsWith("3001"))!
+    .edits.find((e) => e.kind === "Property")!;
+  assert.equal(rating.before, "90 min");
+  assert.equal(rating.after, "60 min");
+});
+test("triangle order does not matter, a displaced corner does", () => {
+  const a = A.items[0];
+  assert.ok(sameMesh(a, { ...a, indices: a.indices.slice().reverse() }));
+  const xyz = a.xyz.slice();
+  xyz[a.indices[0] * 3] += 0.002;
+  assert.equal(sameMesh(a, { ...a, xyz }), false);
+});

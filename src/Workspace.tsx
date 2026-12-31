@@ -580,7 +580,7 @@ export function Workspace({
         {model.schema}
         {other && other.schema !== model.schema && " / " + other.schema} ·{" "}
         {other?.length?.label || model.length?.label || "Unknown units"} ·{" "}
-        {visible.length} elements{" "}
+        {visible.length} {visible.length === 1 ? "element" : "elements"}{" "}
         {warnings.length > 0 && (
           <details>
             <summary>{warnings.length} warnings</summary>

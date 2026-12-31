@@ -37,14 +37,38 @@ test("open, inspect, compare, filter, export and recover from malformed input", 
       });
     else expect(data).toContain("Precast concrete");
   }
-  await page
-    .locator("input[multiple]")
-    .setInputFiles({
-      name: "bad.ifc",
-      mimeType: "text/plain",
-      buffer: Buffer.from("not STEP"),
-    });
+  await page.locator("input[multiple]").setInputFiles({
+    name: "bad.ifc",
+    mimeType: "text/plain",
+    buffer: Buffer.from("not STEP"),
+  });
   await expect(page.getByRole("alert")).toContainText("Invalid or truncated");
   await expect(page.locator("canvas")).toBeVisible();
   expect(errors).toEqual([]);
+});
+test("selection, context, storey clipping and snapping", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByText("90 min")).toBeVisible();
+  await page.getByTitle("Isolate (I)").click();
+  await expect(page.locator("footer")).toContainText("1 element");
+  await page.keyboard.press("Escape");
+  await expect(page.locator("footer")).toContainText("225 elements");
+  await page.getByTitle("Hide (H)").click();
+  await expect(page.locator("footer")).toContainText("224 elements");
+  await page.keyboard.press("Escape");
+  await page.getByTitle("Ghost (G)").click();
+  await expect(page.getByTitle("Ghost (G)")).toHaveClass(/active/);
+  await page.keyboard.press("Escape");
+  await page.getByTitle("Section", { exact: true }).click();
+  await page.getByLabel("Section storey").selectOption("Level 02");
+  await page.getByTitle("Measure", { exact: true }).click();
+  await page.mouse.click(680, 460);
+  await page.mouse.click(760, 510);
+  await expect(page.locator(".toolbox")).toContainText(/[1-9]\d*\.\d+ mm/);
+  await page.keyboard.press("Escape");
+  await page.getByLabel("All classes").selectOption("IfcBeam");
+  await page.locator(".result").click();
+  await expect(page.locator(".identity")).toContainText("Entrance Canopy");
+  await page.mouse.click(700, 450);
+  await expect(page.locator(".result.active")).toHaveCount(1);
 });
