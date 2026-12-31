@@ -1,3 +1,4 @@
+import {placement} from './placement.ts'
 import {metadata,type Meta} from './metadata.ts'
 import type {IfcAPI} from 'web-ifc'
 import {Vector3,Matrix4} from 'three'
@@ -8,7 +9,7 @@ export function schemaOf(bytes:Uint8Array){
  if(!['IFC2X3','IFC4'].includes(schema))throw Error('Unsupported schema '+schema+'. Choose IFC2X3 or IFC4.')
  return schema
 }
-export interface Item extends Meta {id:number;guid:string;name:string;cls:string;xyz:Float64Array;indices:Uint32Array}
+export interface Item extends Meta {pose:number[]|null;id:number;guid:string;name:string;cls:string;xyz:Float64Array;indices:Uint32Array}
 export async function parse(api:IfcAPI,bytes:Uint8Array,name:string,progress=(n:number)=>{void n}){
  const start=performance.now(),schema=schemaOf(bytes)
  const hash=BufferHex(await crypto.subtle.digest('SHA-256',bytes.slice()))
@@ -37,7 +38,7 @@ export async function parse(api:IfcAPI,bytes:Uint8Array,name:string,progress=(n:
  mesh.delete?.()
  if(!faces.length)warnings.add('No renderable geometry: '+cls+' #'+id)
  if(!positions.every(Number.isFinite))throw Error('Invalid coordinates at #'+id)
- items.push({...describe(id),id,guid,name:String(e.Name?.value||cls),cls,xyz:new Float64Array(positions),indices:new Uint32Array(faces)})
+ const pose=placement(api,mid,e.ObjectPlacement?.value,length?.scale)?.toArray()??null;if(!pose)warnings.add("Unresolved placement: #"+id);items.push({pose,...describe(id),id,guid,name:String(e.Name?.value||cls),cls,xyz:new Float64Array(positions),indices:new Uint32Array(faces)})
  }
  if(!items.some(i=>i.indices.length))throw Error('No renderable IfcElement geometry. Spaces, annotations and grids are outside scope. '+[...warnings].slice(0,3).join(', '))
  return {length,name,hash,schema,items,warnings:[...warnings],ms:performance.now()-start}
