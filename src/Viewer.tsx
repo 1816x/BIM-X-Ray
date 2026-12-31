@@ -2,6 +2,7 @@ import * as T from 'three'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 import {useEffect,useRef,useState} from 'react'
 import {Ruler,Slice,Hand,Scan,MousePointer2,Rotate3D} from 'lucide-react'
+import type {Row} from './diff'
 import type {Item} from './parse'
 import {distance,snap} from './measure'
 const directions={Isometric:[.72,.69,1],Top:[0,1,.00001],Front:[0,0,1],Right:[1,0,0],Left:[-1,0,0],Back:[0,0,-1]}
@@ -11,8 +12,8 @@ const canvas=renderer.domElement
 el.append(canvas)
 renderer.setPixelRatio(Math.min(devicePixelRatio,2))
 const scene=new T.Scene(),camera=new T.OrthographicCamera(),controls=new OrbitControls(camera,canvas)
-scene.add(new T.HemisphereLight(0xffffff,0xb9c2d5,1.84))
-const sun=new T.DirectionalLight(0xfffcf5,2.1)
+scene.add(new T.HemisphereLight(0xffffff,0xb9c2d5,2.08))
+const sun=new T.DirectionalLight(0xfffcf5,1.7)
 sun.position.set(-5,10,4);scene.add(sun)
 const bounds=new T.Box3()
 for(const item of items)for(let i=0;i<item.xyz.length;i+=3)bounds.expandByPoint(new T.Vector3().fromArray(item.xyz,i))
@@ -26,19 +27,34 @@ g.computeVertexNormals()
 const mesh=new T.Mesh(g,new T.MeshLambertMaterial({side:T.DoubleSide,polygonOffset:true,polygonOffsetFactor:1,polygonOffsetUnits:1}))
 const edge=new T.LineSegments(new T.EdgesGeometry(g,25),new T.LineBasicMaterial({transparent:true,opacity:.55,color:0x526177}))
 mesh.add(edge);scene.add(mesh)
-const color=({IfcWindow:0xa5bfd4,IfcMember:0x606f83,IfcDoor:0x94a5ba,IfcSlab:0xe1e6ed} as Record<string,number>)[item.cls]||0xdce2ea
+const color=({IfcWindow:0xb9cee1,IfcMember:0x606f83,IfcDoor:0x94a5ba,IfcSlab:0xe1e6ed} as Record<string,number>)[item.cls]||0xe8eef6
 mesh.material.color.set(color)
 return {mesh,edge,item,color}
 })
 const span=bounds.getSize(new T.Vector3()).length()||1
+renderer.shadowMap.enabled=true
+sun.position.set(-.35,1,.5).multiplyScalar(span)
+sun.castShadow=true;sun.shadow.mapSize.set(1024,1024)
+Object.assign(sun.shadow.camera,{left:-span*.6,right:span*.6,top:span*.6,bottom:-span*.6,near:span*.01,far:span*3})
+sun.shadow.bias=-.0003;sun.shadow.normalBias=.0007*span
+for(const o of objects){o.mesh.castShadow=o.item.cls!=='IfcWindow';o.mesh.receiveShadow=true}
 camera.near=span*.001;camera.far=span*100
-function render(){renderer.render(scene,camera)}
+function render(){renderer.render(scene,camera)
+const axis=el.parentElement?.querySelector('.axis')
+if(!axis)return
+;[new T.Vector3(1,0,0),new T.Vector3(0,0,-1),new T.Vector3(0,1,0)].forEach((d,i)=>{
+ d.applyQuaternion(camera.quaternion.clone().invert())
+ const g=axis.children[i],x=40+d.x*30,y=40-d.y*30
+ g.children[0].setAttribute('x2',String(x));g.children[0].setAttribute('y2',String(y))
+ g.children[1].setAttribute('transform','translate('+x+','+y+')')
+})
+}
 function fit(dir?:number[],box=bounds.clone().translate(center.clone().negate())){
 const look=dir?new T.Vector3().fromArray(dir):camera.position.clone().sub(controls.target)
 box.getCenter(controls.target);camera.position.copy(controls.target).addScaledVector(look.normalize(),span*3)
 camera.lookAt(controls.target);camera.updateMatrixWorld()
 const size=box.applyMatrix4(camera.matrixWorldInverse).getSize(new T.Vector3())
-camera.zoom=.89*Math.min((camera.right-camera.left)/size.x,2/size.y)
+camera.zoom=Math.min(.92*(camera.right-camera.left)/size.x,1.48/size.y)
 camera.updateProjectionMatrix();controls.update();render()
 }
 function resize(){
@@ -70,10 +86,10 @@ return {item:objects.find(o=>o.mesh===hit.object)?.item,point:vertices.length?sn
 return {measure,renderer,bounds,hit,center,controls,fit,render,objects,dispose(){
 observer.disconnect();controls.dispose()
 for(const {mesh,edge} of objects){mesh.geometry.dispose();mesh.material.dispose();edge.geometry.dispose();edge.material.dispose()}
-line.geometry.dispose();line.material.dispose();dots.material.dispose();renderer.dispose();canvas.remove()
+line.geometry.dispose();line.material.dispose();dots.material.dispose();sun.shadow.dispose();renderer.dispose();canvas.remove()
 }}
 }
-export function Viewer({ghost,unit,items,visible,selected,select,focus}:{ghost:boolean;unit?:{label:string;scale?:number};items:Item[];visible:Item[];selected?:Item;select:(i?:Item)=>void;focus?:Item}){
+export function Viewer({legend,index,ghost,unit,items,visible,selected,select,focus}:{legend?:React.ReactNode;index:Map<Item,Row>;ghost:boolean;unit?:{label:string;scale?:number};items:Item[];visible:Item[];selected?:Item;select:(i?:Item)=>void;focus?:Item}){
 const el=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof setup>|null>(null)
 const [mode,setMode]=useState('Select'),[error,setError]=useState('')
 useEffect(()=>{try{view.current=setup(el.current!,items)}catch(e){setError('Cannot render model. Check WebGL 2 support. '+e)}
@@ -94,15 +110,21 @@ mesh.visible=set.has(item)
 const dim=ghost&&!!selected&&item!==selected
 mesh.material.transparent=dim;mesh.material.opacity=dim?.095:1;mesh.material.depthWrite=!dim
 edge.material.opacity=dim?.09:.55
-mesh.material.color.set(item===selected?0x448aff:color)
-edge.material.color.set(item===selected?0x054bda:0x526177)
+const status=index.get(item)?.status
+const tint=status&&{Added:0x34d8a2,Removed:0xff686b,Modified:0xffb733,Unchanged:undefined}[status]
+mesh.material.color.set(tint??(item===selected?0x448aff:color))
+if(selected===item&&tint)mesh.material.emissive.set(0x573400)
+else mesh.material.emissive.set(0)
+edge.material.opacity=selected===item?1:edge.material.opacity
+edge.material.color.set(item===selected?0x1556db:tint?0x584339:0x526177)
 }
 v.renderer.clippingPlanes=cut?[new T.Plane(new T.Vector3(0,-1,0),v.bounds.getSize(new T.Vector3()).y*(height/100-.5))]:[]
 v.render()},[visible,items,selected,ghost,cut,height])
 useEffect(()=>{const v=view.current,o=v?.objects.find(o=>o.item===focus)
 if(v&&o){const box=new T.Box3().setFromObject(o.mesh);v.fit(undefined,box.expandByScalar(box.getSize(new T.Vector3()).length()*.25))}},[focus])
-return <main><div className="scene" ref={el} onPointerDown={e=>start.current=[e.clientX,e.clientY]} onClick={e=>{if(Math.hypot(start.current[0]-e.clientX,start.current[1]-e.clientY)<5){const hit=view.current?.hit(e.clientX,e.clientY);if(mode==='Select')select(hit?.item)
+return <main>{legend}<div className="scene" ref={el} onPointerDown={e=>start.current=[e.clientX,e.clientY]} onClick={e=>{if(Math.hypot(start.current[0]-e.clientX,start.current[1]-e.clientY)<5){const hit=view.current?.hit(e.clientX,e.clientY);if(mode==='Select')select(hit?.item)
 if(mode==='Measure'&&hit?.point)mark(points.length===1?[...points,hit.point]:[hit.point])}}}/>{error&&<p role="alert">{error}</p>}
+<svg className="axis" viewBox="0 0 80 80" aria-label="Model axes">{['X','Y','Z'].map((k,i)=><g key={k} color={['#ee5a63','#11ab83','#3278ed'][i]}><line stroke="currentColor" strokeWidth="2" x1="40" y1="40"/><g><circle r="8" fill="currentColor"/><text textAnchor="middle" y="3.5" fill="white" stroke="none" fontSize="10" fontWeight="bold">{k}</text></g></g>)}</svg>
 <div className="toolbar">
 {[['Select',MousePointer2],['Pan',Hand],['Orbit',Rotate3D],['Fit',Scan],['Section',Slice],['Measure',Ruler]].map(([name,Icon])=><button key={String(name)} title={String(name)} className={(name==='Section'?cut:mode===name)?'active':''} disabled={name==='Measure'&&!unit?.scale} onClick={()=>{if(name==='Fit')return view.current?.fit()
 if(name==='Section')return section(!cut)

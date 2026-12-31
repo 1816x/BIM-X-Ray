@@ -26,23 +26,62 @@ worker.onerror=e=>{end();reject(Error(e.message||'IFC worker failed. Check the f
 worker.postMessage(file)
 })
 }
+
+import {FolderOpen,ArrowRight,ChevronDown,GitCompareArrows,X,ShieldCheck,Box,Upload,FileBox} from 'lucide-react'
+import type {Row} from './diff'
+function diff(a:Model,b:Model,signal:AbortSignal):Promise<Row[]>{
+return new Promise((resolve,reject)=>{
+signal.throwIfAborted()
+const worker=new Worker(new URL('./comparison.worker.ts',import.meta.url),{type:'module'})
+signal.addEventListener('abort',()=>{worker.terminate();reject(Error('Cancelled'))},{once:true})
+worker.onmessage=({data})=>{worker.terminate();if(data.error)reject(Error(data.error));else resolve(data.rows)}
+worker.onerror=e=>{worker.terminate();reject(Error(e.message||'Comparison failed'))}
+worker.postMessage({a:a.items,b:b.items})
+})
+}
+type Session={a:Model;b?:Model;rows?:Row[]}
 function App(){
-const [model,setModel]=useState<Model>(),[error,setError]=useState(''),[progress,setProgress]=useState('')
-const task=useRef<AbortController|null>(null)
-async function load(file:File|Promise<File>){
+const [session,set]=useState<Session>(),[error,setError]=useState(''),[progress,setProgress]=useState('')
+const task=useRef<AbortController|null>(null),open=useRef<HTMLInputElement>(null),compare=useRef<HTMLInputElement>(null)
+const [menu,show]=useState(false)
+async function load(first:File|Promise<File>|Model,second?:File|Promise<File>){
+show(false)
 task.current?.abort();const control=task.current=new AbortController()
 setError('');setProgress('Opening…')
-try{const f=await file;const result=await read(f,control.signal,n=>setProgress(f.name+' '+n+'%'))
-setModel(result)
+async function parse(file:File|Promise<File>){
+const f=await file;return read(f,control.signal,n=>setProgress(f.name+' · '+n+'%'))
+}
+try{
+const a='items' in first?first:await parse(first)
+if(second){
+const b=await parse(second)
+setProgress('Comparing elements…')
+const rows=await diff(a,b,control.signal)
+set({a,b,rows})
+}else set({a})
 }catch(e){if(!control.signal.aborted)setError(String(e))}
 finally{if(task.current===control)setProgress('')}
 }
-useEffect(()=>{void load(sample('A'))},[])
-return <div id="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(e.dataTransfer.files.length)void load(e.dataTransfer.files[0])}}>
-<header>BIM X-Ray {model?.name}<label>Open IFC<input type="file" accept=".ifc" onChange={e=>{if(e.target.files?.length)void load(e.target.files[0]);e.target.value=''}}/></label>
-<button onClick={()=>load(sample('A'))}>Sample</button><button onClick={()=>setModel(undefined)}>Close</button></header>
-{model?<Workspace key={model.hash} model={model}/>:<main>Drop IFC here</main>}
-{progress&&<aside>{progress}<button onClick={()=>task.current?.abort()}>Cancel</button></aside>}
+function demo(){void load(sample('A'),sample('B'))}
+useEffect(demo,[])
+const {a,b,rows}=session||{}
+function files(list:FileList){if(list.length)void load(list[0],list[1])}
+return <div id="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();files(e.dataTransfer.files)}} onKeyDown={e=>{if(e.key==='Escape')show(false)}}>
+<header><div className="brand"><svg viewBox="0 0 32 34" fill="none" stroke="currentColor" strokeWidth="2.3" strokeLinejoin="round"><path d="M16 2 30 10V25L16 33 2 25V10Z M2 10 16 18 30 10 M16 18V33 M2 17 16 25 30 17 M9 6 23 14V29"/></svg>BIM X-Ray</div>
+<div className="files">{a&&<><em>A</em><span title={a.name}>{a.name}</span>{b&&<><ArrowRight/><em>B</em><span title={b.name}>{b.name}</span></>}</>}</div>
+<input hidden ref={open} type="file" multiple accept=".ifc" aria-label="Open IFC files" onChange={e=>{files(e.target.files!);e.target.value=''}}/>
+<input hidden ref={compare} type="file" accept=".ifc" aria-label="Compare with B" onChange={e=>{if(a&&e.target.files?.length)void load(a,e.target.files[0]);e.target.value=''}}/>
+<div className="menu"><button className="outline" onClick={()=>show(!menu)} aria-expanded={menu}><FolderOpen/> Open IFC <ChevronDown/></button>
+{menu&&<><div className="backdrop" onClick={()=>show(false)}/><div className="popup">
+<button onClick={()=>{show(false);open.current?.click()}}><Upload/>Open one or two files</button>
+{a&&<button onClick={()=>{show(false);compare.current?.click()}}><GitCompareArrows/>Compare A with…</button>}
+<button onClick={demo}><FileBox/>Sample comparison</button>
+{b&&<button onClick={()=>{set({a:a!});show(false)}}><Box/>View A only</button>}
+{a&&<button onClick={()=>{set(undefined);show(false)}}><X/>Close models</button>}
+</div></>}</div>
+{!b&&a&&<button className="primary" onClick={()=>compare.current?.click()}><GitCompareArrows/>Compare</button>}</header>
+{a?<Workspace key={a.hash+b?.hash} model={a} other={b} rows={rows}/>:<main className="empty">{!progress&&<><Box/><h1>Drop one or two IFC files here</h1><p>IFC2X3 or IFC4 · <ShieldCheck/> Processed locally</p><button className="primary" onClick={demo}>Sample comparison</button></>}</main>}
+{progress&&<div className="overlay"><aside role="status"><progress/>{progress}<button onClick={()=>task.current?.abort()}>Cancel</button></aside></div>}
 {error&&<aside role="alert">{error}<button onClick={()=>setError('')}>Dismiss</button></aside>}
 </div>}
 createRoot(document.getElementById('root')!).render(<App/>)
