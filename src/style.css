@@ -1,0 +1,1 @@
+#app{height:100dvh;display:flex;flex-direction:column}main{position:relative;flex:1;background:#eff3f8}.scene{position:absolute;inset:0}.toolbar,aside{position:absolute;left:50%;transform:translateX(-50%);top:20px;background:white}aside{top:40%}
