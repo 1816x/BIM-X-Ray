@@ -50,19 +50,37 @@ fit(camera.position.length()?undefined:directions.Isometric)
 resize()
 const observer=new ResizeObserver(resize);observer.observe(el)
 controls.addEventListener('change',render)
-return {controls,fit,render,objects,dispose(){
+const ray=new T.Raycaster()
+function hit(x:number,y:number){
+ const rect=canvas.getBoundingClientRect()
+ ray.setFromCamera(new T.Vector2(2*(x-rect.left)/rect.width-1,1-2*(y-rect.top)/rect.height),camera)
+ const hit=ray.intersectObjects(objects.filter(o=>o.mesh.visible).map(o=>o.mesh),false)[0]
+ return hit&&objects.find(o=>o.mesh===hit.object)?.item
+}
+return {hit,center,controls,fit,render,objects,dispose(){
 observer.disconnect();controls.dispose()
 for(const {mesh,edge} of objects){mesh.geometry.dispose();mesh.material.dispose();edge.geometry.dispose();edge.material.dispose()}
 renderer.dispose();canvas.remove()
 }}
 }
-export function Viewer({items}:{items:Item[]}){
+export function Viewer({items,visible,selected,select,focus}:{items:Item[];visible:Item[];selected?:Item;select:(i?:Item)=>void;focus?:Item}){
 const el=useRef<HTMLDivElement>(null),view=useRef<ReturnType<typeof setup>|null>(null)
 const [mode,setMode]=useState('Select'),[error,setError]=useState('')
 useEffect(()=>{try{view.current=setup(el.current!,items)}catch(e){setError('Cannot render model. Check WebGL 2 support. '+e)}
 return ()=>view.current?.dispose()},[items])
 useEffect(()=>{if(view.current)view.current.controls.mouseButtons.LEFT=mode==='Pan'?T.MOUSE.PAN:T.MOUSE.ROTATE},[mode,items])
-return <main><div className="scene" ref={el}/>{error&&<p role="alert">{error}</p>}
+const start=useRef([0,0])
+useEffect(()=>{const v=view.current;if(!v)return
+const set=new Set(visible)
+for(const {mesh,item,edge,color} of v.objects){
+mesh.visible=set.has(item)
+mesh.material.color.set(item===selected?0x448aff:color)
+edge.material.color.set(item===selected?0x054bda:0x526177)
+}
+v.render()},[visible,items,selected])
+useEffect(()=>{const v=view.current,o=v?.objects.find(o=>o.item===focus)
+if(v&&o){const box=new T.Box3().setFromObject(o.mesh);v.fit(undefined,box.expandByScalar(box.getSize(new T.Vector3()).length()*.25))}},[focus])
+return <main><div className="scene" ref={el} onPointerDown={e=>start.current=[e.clientX,e.clientY]} onClick={e=>{if(mode==='Select'&&Math.hypot(start.current[0]-e.clientX,start.current[1]-e.clientY)<5)select(view.current?.hit(e.clientX,e.clientY))}}/>{error&&<p role="alert">{error}</p>}
 <div className="toolbar">
 {[['Select',MousePointer2],['Pan',Hand],['Orbit',Rotate3D],['Fit',Scan]].map(([name,Icon])=><button key={String(name)} title={String(name)} className={mode===name?'active':''} onClick={()=>name==='Fit'?view.current?.fit():setMode(String(name))}><Icon/></button>)}
 <select aria-label="Standard view" value="" onChange={e=>view.current?.fit(directions[e.target.value as keyof typeof directions])}><option disabled value="">Views</option>{Object.keys(directions).map(d=><option key={d}>{d}</option>)}</select></div></main>

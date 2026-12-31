@@ -1,7 +1,7 @@
 import {createRoot} from 'react-dom/client'
 import {useRef,useState,useEffect} from 'react'
 import type {Model} from './parse'
-import {Viewer} from './Viewer'
+import {Workspace} from './Workspace'
 import './style.css'
 async function sample(version:string){
 const name='Atlas_'+version+'.ifc'
@@ -41,7 +41,7 @@ useEffect(()=>{void load(sample('A'))},[])
 return <div id="app" onDragOver={e=>e.preventDefault()} onDrop={e=>{e.preventDefault();if(e.dataTransfer.files.length)void load(e.dataTransfer.files[0])}}>
 <header>BIM X-Ray {model?.name}<label>Open IFC<input type="file" accept=".ifc" onChange={e=>{if(e.target.files?.length)void load(e.target.files[0]);e.target.value=''}}/></label>
 <button onClick={()=>load(sample('A'))}>Sample</button><button onClick={()=>setModel(undefined)}>Close</button></header>
-{model?<Viewer items={model.items}/>:<main>Drop IFC here</main>}
+{model?<Workspace key={model.hash} model={model}/>:<main>Drop IFC here</main>}
 {progress&&<aside>{progress}<button onClick={()=>task.current?.abort()}>Cancel</button></aside>}
 {error&&<aside role="alert">{error}<button onClick={()=>setError('')}>Dismiss</button></aside>}
 </div>}

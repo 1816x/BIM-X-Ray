@@ -13,3 +13,14 @@ for(const version of ['A','Legacy'])test('renders '+version,async()=>{
  assert.equal(model.items.find(i=>i.guid.endsWith('1006'))?.cls,'IfcSlab')
  assert.deepEqual(model.warnings,[])
 })
+import {si} from '../src/metadata.ts'
+test('model units and relationships',async()=>{
+assert.equal(si('METRE','CENTI').scale,.01)
+const m=await fixture('B')
+assert.equal(m.length?.scale,.001)
+const wall=m.items.find(i=>i.guid.endsWith('3001'))!
+assert.equal(wall.props['Pset_WallCommon.Height'],'3150 mm')
+assert.equal(wall.props['BaseQuantities.GrossSideArea'],'23.31 m²')
+assert.equal(wall.material,'Precast concrete')
+assert.deepEqual(wall.path,['Atlas House','Riverside Site','Building A','Level 03'])
+})

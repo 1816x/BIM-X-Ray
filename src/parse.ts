@@ -1,3 +1,4 @@
+import {metadata,type Meta} from './metadata.ts'
 import type {IfcAPI} from 'web-ifc'
 import {Vector3,Matrix4} from 'three'
 export function schemaOf(bytes:Uint8Array){
@@ -7,7 +8,7 @@ export function schemaOf(bytes:Uint8Array){
  if(!['IFC2X3','IFC4'].includes(schema))throw Error('Unsupported schema '+schema+'. Choose IFC2X3 or IFC4.')
  return schema
 }
-export interface Item {id:number;guid:string;name:string;cls:string;xyz:Float64Array;indices:Uint32Array}
+export interface Item extends Meta {id:number;guid:string;name:string;cls:string;xyz:Float64Array;indices:Uint32Array}
 export async function parse(api:IfcAPI,bytes:Uint8Array,name:string,progress=(n:number)=>{void n}){
  const start=performance.now(),schema=schemaOf(bytes)
  const hash=BufferHex(await crypto.subtle.digest('SHA-256',bytes.slice()))
@@ -16,7 +17,7 @@ export async function parse(api:IfcAPI,bytes:Uint8Array,name:string,progress=(n:
  try{
  const items:Item[]=[],warnings=new Set<string>()
  const ids=api.GetLineIDsWithType(mid,api.GetTypeCodeFromName('IFCELEMENT'),true)
- const seen=new Set<string>()
+ const {length,describe}=metadata(api,mid,warnings);const seen=new Set<string>()
  for(let i=0;i<ids.size();i++){
  if(i%20===0)progress(Math.round(10+85*i/ids.size()))
  const id=ids.get(i),e=api.GetLine(mid,id),cls=api.GetNameFromTypeCode(e.type)
@@ -36,10 +37,10 @@ export async function parse(api:IfcAPI,bytes:Uint8Array,name:string,progress=(n:
  mesh.delete?.()
  if(!faces.length)warnings.add('No renderable geometry: '+cls+' #'+id)
  if(!positions.every(Number.isFinite))throw Error('Invalid coordinates at #'+id)
- items.push({id,guid,name:String(e.Name?.value||cls),cls,xyz:new Float64Array(positions),indices:new Uint32Array(faces)})
+ items.push({...describe(id),id,guid,name:String(e.Name?.value||cls),cls,xyz:new Float64Array(positions),indices:new Uint32Array(faces)})
  }
  if(!items.some(i=>i.indices.length))throw Error('No renderable IfcElement geometry. Spaces, annotations and grids are outside scope. '+[...warnings].slice(0,3).join(', '))
- return {name,hash,schema,items,warnings:[...warnings],ms:performance.now()-start}
+ return {length,name,hash,schema,items,warnings:[...warnings],ms:performance.now()-start}
  }finally{api.CloseModel(mid)}
 }
 function BufferHex(buffer:ArrayBuffer){return Array.from(new Uint8Array(buffer),x=>x.toString(16).padStart(2,'0')).join('')}
