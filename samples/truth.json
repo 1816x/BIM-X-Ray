@@ -1,0 +1,12 @@
+{
+  "1002": ["Geometry"],
+  "1003": ["Added"],
+  "2001": ["Material"],
+  "2002": ["Removed"],
+  "3001": ["Property", "Material", "Geometry"],
+  "3002": ["Placement"],
+  "3003": ["Added"],
+  "3004": ["Removed"],
+  "3005": ["Added"],
+  "3010": ["Storey", "Type"]
+}

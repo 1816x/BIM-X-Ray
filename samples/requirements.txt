@@ -1,0 +1,3 @@
+ifcopenshell==0.9.0.post1
+# Required by ifcopenshell.express.rule_executor
+pytest==9.2.0
