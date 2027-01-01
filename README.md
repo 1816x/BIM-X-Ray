@@ -37,17 +37,19 @@ The original [CC0 samples](samples/README.md) are generated from one design. [Gr
 | Type                     |              1 |               0 |               0 |      100% |   100% |
 | Storey                   |              1 |               0 |               0 |      100% |   100% |
 
+The [independent validator](samples/validate.py) reported zero schema or EXPRESS issues with IfcOpenShell 0.9.0.post1. It generated 222 meshes for A, 223 for B and 222 for Legacy. See the [reproduction commands](samples/README.md).
+
 No mismatches on this pair. Reasons overlap. The entrance door (1011 → 1012) is the single low-confidence unchanged candidate. These small synthetic results do not estimate accuracy across authoring tools.
 
 ## Measured performance
 
 One production-build run of [the performance test](tests/performance.spec.ts) in headless Linux Chromium 156 with software rendering, 1440 × 900 and four virtual CPUs shared with other tasks. Each page first displayed the sample comparison. Load time includes Playwright file selection, parsing, rendering and waiting for two animation frames. Heap is the main page's used JS heap at that point, excluding worker and GPU memory. FPS measures 24 animation frames with one synthetic wheel zoom per frame.
 
-| File             | Schema |   Bytes | Elements |     Load | Page heap | Zoom FPS |
-| ---------------- | ------ | ------: | -------: | -------: | --------: | -------: |
-| Atlas_A.ifc      | IFC4   | 149,892 |      222 |  9.440 s |  18.6 MiB |      2.2 |
-| Atlas_B.ifc      | IFC4   | 150,543 |      223 |  5.090 s |  18.8 MiB |      1.3 |
-| Atlas_Legacy.ifc | IFC2X3 | 148,977 |      222 | 11.376 s |  18.6 MiB |      1.1 |
+| File             | Schema |   Bytes | Elements |    Load | Page heap | Zoom FPS |
+| ---------------- | ------ | ------: | -------: | ------: | --------: | -------: |
+| Atlas_A.ifc      | IFC4   | 150,563 |      222 | 9.941 s |  19.2 MiB |      2.0 |
+| Atlas_B.ifc      | IFC4   | 151,216 |      223 | 6.892 s |  18.5 MiB |      1.5 |
+| Atlas_Legacy.ifc | IFC2X3 | 149,002 |      222 | 4.439 s |  18.8 MiB |      2.7 |
 
 Zoom was slow under software rendering. B is the largest tested file. Large models and hardware-accelerated frame rates are unverified.
 
