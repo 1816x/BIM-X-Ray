@@ -1,6 +1,27 @@
 // SPDX-License-Identifier: CC0-1.0
 // Original procedural sample. Dimensions in mm.
 import { writeFileSync } from "node:fs";
+// STEP requires a slot for every optional attribute, including unset values.
+// These are the attributes following IfcElement.Tag, in schema order.
+function elementTail(cls, legacy) {
+  switch (cls) {
+    case "WINDOW":
+    case "DOOR":
+      // OverallHeight, OverallWidth, then IFC4's PredefinedType and
+      // partitioning/operation type and its user-defined label.
+      return legacy ? ",$,$" : ",$,$,$,$,$";
+    case "SLAB":
+      return ",$"; // PredefinedType in both schemas
+    case "WALL":
+    case "BEAM":
+    case "COLUMN":
+    case "MEMBER":
+      return legacy ? "" : ",$";
+    default:
+      throw new Error("Missing IFC signature for " + cls);
+  }
+}
+
 for (const edition of ["A", "B", "Legacy"]) {
   const b = edition === "B",
     old = edition === "Legacy";
@@ -17,7 +38,7 @@ for (const edition of ["A", "B", "Legacy"]) {
   const actor = put(`IFCPERSONANDORGANIZATION(${person},${org},$)`);
   const app = put(`IFCAPPLICATION(${org},'1','Sample generator','BXR')`);
   const owner = put(
-    `IFCOWNERHISTORY(${actor},${app},$,.ADDED.,$,$,$,1704067200)`,
+    `IFCOWNERHISTORY(${actor},${app},$,.ADDED.,${b ? 1704153600 : 1704067200},${actor},${app},1704067200)`,
   );
   function axis(x, y, z) {
     return put(
@@ -86,7 +107,7 @@ for (const edition of ["A", "B", "Legacy"]) {
       );
       const loc = put("IFCLOCALPLACEMENT($," + axis(x, y, z + d) + ")");
       const element = put(
-        `IFC${cls}(${guid(id)},${owner},'${name}',$,${id === 3010 ? (b ? "'Fire door'" : "'Internal door'") : "$"},${loc},${shape},'${id}'${["WINDOW", "DOOR"].includes(cls) ? ",$,$" : ""})`,
+        `IFC${cls}(${guid(id)},${owner},'${name}',$,${id === 3010 ? (b ? "'Fire door'" : "'Internal door'") : "$"},${loc},${shape},'${id}'${elementTail(cls, old)})`,
       );
       groups[group].push(element);
       const material = put(`IFCMATERIAL('${mat}'${old ? "" : ",$,$"})`);
